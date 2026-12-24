@@ -80,7 +80,16 @@ export interface AppState {
   companies: Record<string, Company>;
 }
 
-export type ActiveTab = 'site' | 'portfolio' | 'services' | 'admin' | 'crm' | 'report' | 'prospecting' | 'onboarding';
+export type ActiveTab =
+  | 'site'
+  | 'sara'
+  | 'portfolio'
+  | 'services'
+  | 'admin'
+  | 'crm'
+  | 'report'
+  | 'prospecting'
+  | 'onboarding';
 
 export interface CrmTab {
   id: string;
