@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import LandingPage2026 from './LandingPage2026';
+import SaraPage from './components/SaraPage';
 import { InstitutionalView } from './components/InstitutionalView';
 import { PortfolioView } from './components/PortfolioView';
 import { ServicesView } from './components/ServicesView';
@@ -20,13 +21,22 @@ const AUTH_KEY = 'clientebox_auth_session';
 const THEME_KEY = 'clientebox_theme_preference';
 const FONTSIZE_PERCENT_KEY = 'clientebox_fontsize_percent';
 
+function getInitialTab(): ActiveTab {
+  try {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (path === '/sara') return 'sara' as ActiveTab;
+  } catch {
+    // ignora em ambientes sem window
+  }
+  return 'site';
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('site');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(getInitialTab);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(true);
   const [isBriefingModalOpen, setIsBriefingModalOpen] = useState<boolean>(false);
 
-  // Theme state: dark or light
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return (localStorage.getItem(THEME_KEY) as 'dark' | 'light') || 'dark';
@@ -35,7 +45,6 @@ export default function App() {
     }
   });
 
-  // Font size scale percentage state (e.g. 90, 100, 115, 130, 145)
   const [fontSizePercent, setFontSizePercent] = useState<number>(() => {
     try {
       const saved = localStorage.getItem(FONTSIZE_PERCENT_KEY);
@@ -75,7 +84,25 @@ export default function App() {
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // Synchronize HTML document element fontSize whenever fontSizePercent changes
+  // Sincroniza URL ao mudar de aba (mantém /sara acessível via link direto)
+  useEffect(() => {
+    try {
+      const targetPath = (activeTab as string) === 'sara' ? '/sara' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState(null, '', targetPath);
+      }
+    } catch {
+      // ignora
+    }
+  }, [activeTab]);
+
+  // Suporta botão Voltar/Avançar do navegador entre / e /sara
+  useEffect(() => {
+    const onPopState = () => setActiveTab(getInitialTab());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   useEffect(() => {
     try {
       document.documentElement.style.fontSize = `${fontSizePercent}%`;
@@ -85,7 +112,6 @@ export default function App() {
     }
   }, [fontSizePercent]);
 
-  // Synchronize HTML class for theme-light
   useEffect(() => {
     try {
       if (theme === 'light') {
@@ -99,14 +125,12 @@ export default function App() {
     }
   }, [theme]);
 
-  // Toggle Theme handler
   const handleToggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     setTheme(nextTheme);
     showToast(`Modo ${nextTheme === 'light' ? 'Claro' : 'Escuro'} ativado.`, 'info');
   };
 
-  // Increase Font Size handler (A+)
   const handleIncreaseFontSize = () => {
     setFontSizePercent((prev) => {
       const next = prev >= 150 ? 150 : prev + 15;
@@ -115,7 +139,6 @@ export default function App() {
     });
   };
 
-  // Decrease Font Size handler (A-)
   const handleDecreaseFontSize = () => {
     setFontSizePercent((prev) => {
       const next = prev <= 85 ? 85 : prev - 15;
@@ -124,7 +147,6 @@ export default function App() {
     });
   };
 
-  // Persist state to localStorage on changes
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
@@ -263,15 +285,14 @@ export default function App() {
 
   const selectedCompany = appState.companies[appState.selectedCompanyId] || Object.values(appState.companies)[0];
 
-  // Check if viewing private authenticated tab
   const isPrivateArea = isAuthenticated && (activeTab === 'admin' || activeTab === 'report' || activeTab === 'prospecting' || activeTab === 'onboarding' || activeTab === 'crm');
+  const isStandalonePublicPage = activeTab === 'site' || (activeTab as string) === 'sara';
 
   const themeContainerClass = theme === 'light' ? 'theme-light bg-slate-50 text-slate-900' : 'bg-[#0b0e14] text-slate-100';
 
   return (
     <div className={`min-h-screen flex flex-col font-sans transition-all ${themeContainerClass}`}>
-      {/* TOP HEADER (oculto na LandingPage2026 pois ela possui o cabeçalho espacial integrado) */}
-      {activeTab !== 'site' && (
+      {!isStandalonePublicPage && (
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -292,7 +313,6 @@ export default function App() {
         />
       )}
 
-      {/* PRIVATE AREA WITH LEFT SIDEBAR NAVIGATION */}
       {isPrivateArea ? (
         <div className="flex-1 flex">
           <PrivateSidebar
@@ -362,7 +382,6 @@ export default function App() {
           </main>
         </div>
       ) : (
-        /* PUBLIC SITE & ONBOARDING / LOGIN */
         <main className="flex-1">
           {activeTab === 'site' && (
             <LandingPage2026
@@ -372,6 +391,8 @@ export default function App() {
               setExternalBriefingOpen={setIsBriefingModalOpen}
             />
           )}
+
+          {(activeTab as string) === 'sara' && <SaraPage />}
 
           {(activeTab === 'portfolio' || activeTab === 'services') && (
             <ServicesView
